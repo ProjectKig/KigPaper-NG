@@ -1,0 +1,164 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: RoccoDev <hey@rocco.dev>
+Date: Sun, 25 Oct 2026 02:57:20 +0100
+Subject: [PATCH] Sink Players
+
+
+diff --git a/net/minecraft/server/level/ChunkHolder.java b/net/minecraft/server/level/ChunkHolder.java
+index cd5a325d37f617431ceb568a655701601618198f..73bb9246029f902d27fe39cba44b92fed33dc236 100644
+--- a/net/minecraft/server/level/ChunkHolder.java
++++ b/net/minecraft/server/level/ChunkHolder.java
+@@ -290,6 +290,7 @@ public class ChunkHolder extends GenerationChunkHolder implements ca.spottedleaf
+ 
+             if (this.hasChangedSections) {
+                 List<ServerPlayer> players = this.moonrise$getPlayers(false); // Paper - rewrite chunk system
++                players.addAll(((ServerLevel) level).getSinkPlayers()); // KigPaper - sink players
+ 
+                 for (int sectionIndex = 0; sectionIndex < this.changedBlocksPerSection.length; sectionIndex++) {
+                     ShortSet changedBlocks = this.changedBlocksPerSection[sectionIndex];
+diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
+index fd0b9f20fbdd523d51550fd6009b5011e6e7e6e6..608de301e8045511140057db294057cdf403b039 100644
+--- a/net/minecraft/server/level/ChunkMap.java
++++ b/net/minecraft/server/level/ChunkMap.java
+@@ -1277,8 +1277,10 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+             }
+ 
+             final ca.spottedleaf.moonrise.common.list.ReferenceList<ServerPlayer> players = chunk.getPlayers(ca.spottedleaf.moonrise.common.misc.NearbyPlayers.NearbyMapType.VIEW_DISTANCE);
++            // KigPaper - sink players
++            final List<ServerPlayer> sinkPlayers = level.getSinkPlayers(); // KigPlayer - sink players
+ 
+-            if (players == null) {
++            if (players == null && sinkPlayers.isEmpty()) {
+                 this.moonrise$clearPlayers();
+                 return;
+             }
+@@ -1289,18 +1291,25 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+             this.lastChunkUpdate = currChunkUpdate;
+             this.lastTrackedChunk = chunk;
+ 
+-            final ServerPlayer[] playersRaw = players.getRawDataUnchecked();
++            // KigPaper start - sink players
++            if (players != null) {
++                final ServerPlayer[] playersRaw = players.getRawDataUnchecked();
+ 
+-            for (int i = 0, len = players.size(); i < len; ++i) {
+-                final ServerPlayer player = playersRaw[i];
++                for (int i = 0, len = players.size(); i < len; ++i) {
++                    final ServerPlayer player = playersRaw[i];
++                    this.updatePlayer(player);
++                }
++            }
++            for (ServerPlayer player : sinkPlayers) {
+                 this.updatePlayer(player);
+             }
++            // KigPaper end - sink players
+ 
+             if (lastChunkUpdate != currChunkUpdate || lastTrackedChunk != chunk) {
+                 // need to purge any players possible not in the chunk list
+                 for (final ServerPlayerConnection conn : new java.util.ArrayList<>(this.seenBy)) {
+                     final ServerPlayer player = conn.getPlayer();
+-                    if (!players.contains(player)) {
++                    if ((players == null || !players.contains(player)) && !sinkPlayers.contains(player)) { // KigPlayer - sink players
+                         this.removePlayer(player);
+                     }
+                 }
+@@ -1435,8 +1444,13 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+                     visibleToPlayer = false;
+                 }
+                 // CraftBukkit end
++                // KigPaper start - sink players
++                boolean sink = player instanceof com.playkig.kigpaper.replay.EntitySinkPlayer;
++                if (sink) visibleToPlayer = true;
++                // KigPaper end - sink players
+                 if (visibleToPlayer) {
+                     if (this.seenBy.add(player.connection)) {
++                        if (!sink) // KigPaper - prevents event call
+                         // Paper start - entity tracking events
+                         if (io.papermc.paper.event.player.PlayerTrackEntityEvent.getHandlerList().getRegisteredListeners().length == 0 || new io.papermc.paper.event.player.PlayerTrackEntityEvent(player.getBukkitEntity(), this.entity.getBukkitEntity()).callEvent()) {
+                         this.serverEntity.addPairing(player);
+diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
+index e46f95b19da1c14f240ec6697f22b5e220e0a835..c1e8b293312393c6e714f96eef88d09715394e71 100644
+--- a/net/minecraft/server/level/ServerEntity.java
++++ b/net/minecraft/server/level/ServerEntity.java
+@@ -342,6 +342,7 @@ public class ServerEntity {
+     }
+ 
+     public void removePairing(final ServerPlayer player) {
++        if (!(player instanceof com.playkig.kigpaper.replay.EntitySinkPlayer)) // KigPaper - prevents event call
+         this.entity.stopSeenByPlayer(player);
+         player.connection.send(new ClientboundRemoveEntitiesPacket(this.entity.getId()));
+     }
+@@ -350,6 +351,7 @@ public class ServerEntity {
+         List<Packet<? super ClientGamePacketListener>> packets = new ArrayList<>();
+         this.sendPairingData(player, packets::add);
+         player.connection.send(new ClientboundBundlePacket(packets));
++        if (!(player instanceof com.playkig.kigpaper.replay.EntitySinkPlayer)) // KigPaper
+         this.entity.startSeenByPlayer(player);
+     }
+ 
+diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
+index ea4cc487002a0edc54cc49bfbecf72be156b6af7..910b1769259f8e3f78f680b1360999b503eb69ff 100644
+--- a/net/minecraft/server/level/ServerLevel.java
++++ b/net/minecraft/server/level/ServerLevel.java
+@@ -239,6 +239,17 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+     private static final org.bukkit.craftbukkit.persistence.CraftPersistentDataTypeRegistry DATA_TYPE_REGISTRY = new org.bukkit.craftbukkit.persistence.CraftPersistentDataTypeRegistry();
+     public final org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer persistentDataContainer = new org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer(DATA_TYPE_REGISTRY);
+     private final alternate.current.wire.WireHandler wireHandler = new alternate.current.wire.WireHandler(this); // Paper - optimize redstone (Alternate Current)
++    // KigPaper start - sink players
++    private final List<ServerPlayer> sinkPlayers = new ArrayList<>();
++
++    public List<ServerPlayer> getSinkPlayers() {
++        return sinkPlayers;
++    }
++
++    public void broadcastToSinks(Packet<?> packet) {
++        for (ServerPlayer player : this.sinkPlayers) player.connection.send(packet);
++    }
++    // KigPaper end
+ 
+     @Override
+     public @Nullable LevelChunk getChunkIfLoaded(int x, int z) {
+@@ -2037,6 +2048,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+                     );
+             }
+         }
++        broadcastToSinks(new ClientboundExplodePacket(center, r, blockCount, Optional.empty(), explosionParticle, explosionSound, blockParticles, source == null || !source.isSilent())); // KigPaper
+ 
+         return explosion; // CraftBukkit
+     }
+@@ -2434,6 +2446,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+                 result++;
+             }
+         }
++        broadcastToSinks(packet); // KigPaper
+ 
+         return result;
+     }
+diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
+index f72051887f201cdfc2c1e3b9b26d4674e7396298..23dfe344d542dc2a9cba4e57a4ecbff57a12f77c 100644
+--- a/net/minecraft/server/players/PlayerList.java
++++ b/net/minecraft/server/players/PlayerList.java
+@@ -940,6 +940,7 @@ public abstract class PlayerList {
+         final ResourceKey<Level> dimension,
+         final Packet<?> packet
+     ) {
++        ServerLevel level = null; // KigPaper - sink players
+         for (int i = 0; i < this.players.size(); i++) {
+             ServerPlayer player = this.players.get(i);
+             // CraftBukkit start - Test if player receiving packet can see the source of the packet
+@@ -948,6 +949,7 @@ public abstract class PlayerList {
+             }
+             // CraftBukkit end
+             if (player != except && player.level().dimension() == dimension) {
++                level = player.level(); // KigPaper - sink players
+                 double xd = x - player.getX();
+                 double yd = y - player.getY();
+                 double zd = z - player.getZ();
+@@ -956,6 +958,7 @@ public abstract class PlayerList {
+                 }
+             }
+         }
++        if (level != null) level.broadcastToSinks(packet); // KigPaper - sink players
+     }
+ 
+     public void saveAll() {
