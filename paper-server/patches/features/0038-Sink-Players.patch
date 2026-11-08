@@ -17,7 +17,7 @@ index cd5a325d37f617431ceb568a655701601618198f..73bb9246029f902d27fe39cba44b92fe
                  for (int sectionIndex = 0; sectionIndex < this.changedBlocksPerSection.length; sectionIndex++) {
                      ShortSet changedBlocks = this.changedBlocksPerSection[sectionIndex];
 diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
-index fd0b9f20fbdd523d51550fd6009b5011e6e7e6e6..608de301e8045511140057db294057cdf403b039 100644
+index fd0b9f20fbdd523d51550fd6009b5011e6e7e6e6..a49d2a9293d1031aea2f67a8364d62941a66d7cf 100644
 --- a/net/minecraft/server/level/ChunkMap.java
 +++ b/net/minecraft/server/level/ChunkMap.java
 @@ -1277,8 +1277,10 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
@@ -67,7 +67,7 @@ index fd0b9f20fbdd523d51550fd6009b5011e6e7e6e6..608de301e8045511140057db294057cd
                  }
                  // CraftBukkit end
 +                // KigPaper start - sink players
-+                boolean sink = player instanceof com.playkig.kigpaper.replay.EntitySinkPlayer;
++                boolean sink = com.playkig.kigpaper.replay.ReplayPlatformHooks.isSink(player);
 +                if (sink) visibleToPlayer = true;
 +                // KigPaper end - sink players
                  if (visibleToPlayer) {
@@ -77,14 +77,14 @@ index fd0b9f20fbdd523d51550fd6009b5011e6e7e6e6..608de301e8045511140057db294057cd
                          if (io.papermc.paper.event.player.PlayerTrackEntityEvent.getHandlerList().getRegisteredListeners().length == 0 || new io.papermc.paper.event.player.PlayerTrackEntityEvent(player.getBukkitEntity(), this.entity.getBukkitEntity()).callEvent()) {
                          this.serverEntity.addPairing(player);
 diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
-index e46f95b19da1c14f240ec6697f22b5e220e0a835..c1e8b293312393c6e714f96eef88d09715394e71 100644
+index e46f95b19da1c14f240ec6697f22b5e220e0a835..bb0c11877238715e9a8d231b4f33bae3110c9563 100644
 --- a/net/minecraft/server/level/ServerEntity.java
 +++ b/net/minecraft/server/level/ServerEntity.java
 @@ -342,6 +342,7 @@ public class ServerEntity {
      }
  
      public void removePairing(final ServerPlayer player) {
-+        if (!(player instanceof com.playkig.kigpaper.replay.EntitySinkPlayer)) // KigPaper - prevents event call
++        if (!com.playkig.kigpaper.replay.ReplayPlatformHooks.isSink(player)) // KigPaper - prevents event call
          this.entity.stopSeenByPlayer(player);
          player.connection.send(new ClientboundRemoveEntitiesPacket(this.entity.getId()));
      }
@@ -92,7 +92,7 @@ index e46f95b19da1c14f240ec6697f22b5e220e0a835..c1e8b293312393c6e714f96eef88d097
          List<Packet<? super ClientGamePacketListener>> packets = new ArrayList<>();
          this.sendPairingData(player, packets::add);
          player.connection.send(new ClientboundBundlePacket(packets));
-+        if (!(player instanceof com.playkig.kigpaper.replay.EntitySinkPlayer)) // KigPaper
++        if (!com.playkig.kigpaper.replay.ReplayPlatformHooks.isSink(player)) // KigPaper
          this.entity.startSeenByPlayer(player);
      }
  

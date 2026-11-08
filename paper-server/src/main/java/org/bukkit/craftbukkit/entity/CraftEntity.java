@@ -6,6 +6,7 @@ import com.google.common.base.Predicates;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Lists;
 import com.mojang.logging.LogUtils;
+import com.playkig.kigpaper.replay.ReplayPlatformHooks;
 import io.papermc.paper.datacomponent.DataComponentType;
 import io.papermc.paper.datacomponent.PaperDataComponentType;
 import io.papermc.paper.entity.LookAnchor;
@@ -788,6 +789,7 @@ public abstract class CraftEntity implements org.bukkit.entity.Entity {
 
         if (entityTracker != null) {
             for (ServerPlayerConnection connection : entityTracker.seenBy) {
+                if (ReplayPlatformHooks.isSink(connection.getPlayer())) continue; // KigPaper
                 players.add(connection.getPlayer().getBukkitEntity());
             }
         }
@@ -1290,6 +1292,7 @@ public abstract class CraftEntity implements org.bukkit.entity.Entity {
 
         Set<org.bukkit.entity.Player> set = new java.util.HashSet<>(tracker.seenBy.size());
         for (net.minecraft.server.network.ServerPlayerConnection connection : tracker.seenBy) {
+            if (ReplayPlatformHooks.isSink(connection.getPlayer())) continue; // KigPaper
             set.add(connection.getPlayer().getBukkitEntity().getPlayer());
         }
         return set;
