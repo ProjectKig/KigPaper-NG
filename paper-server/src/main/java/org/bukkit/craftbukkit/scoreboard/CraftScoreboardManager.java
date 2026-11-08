@@ -5,11 +5,14 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.function.Consumer;
+
+import com.playkig.kigpaper.event.ObjectivePreUpdateEvent;
 import net.minecraft.network.protocol.game.ClientboundSetObjectivePacket;
 import net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.ServerScoreboard;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.ScoreAccess;
@@ -96,10 +99,28 @@ public final class CraftScoreboardManager implements ScoreboardManager {
         player.setScoreboardOverride(null);
     }
 
-    // CraftBukkit method
-    public void forAllObjectives(ObjectiveCriteria criteria, ScoreHolder holder, Consumer<ScoreAccess> consumer) {
-        for (CraftScoreboard scoreboard : this.scoreboards) {
+    // CraftBukkit method // KigPaper - add scoreboards
+    public void forAllObjectives(ObjectiveCriteria criteria, ScoreHolder holder, Consumer<ScoreAccess> consumer, Iterable<CraftScoreboard> scoreboards) {
+        // KigPaper start
+        ObjectivePreUpdateEvent event = new ObjectivePreUpdateEvent(
+                CraftCriteria.getFromNMS(criteria),
+                holder.getScoreboardName(),
+                holder instanceof Entity e ? e.getBukkitEntity() : null
+        );
+        if (!event.callEvent()) {
+            return;
+        }
+        if (event.isNameChanged()) {
+            holder = ScoreHolder.forNameOnly(event.getName());
+        }
+        for (CraftScoreboard scoreboard : scoreboards) {
+            // KigPaper end
             scoreboard.getHandle().forAllObjectives(criteria, holder, consumer);
         }
+    }
+
+    // KigPaper
+    public void forAllObjectives(ObjectiveCriteria criteria, ScoreHolder holder, Consumer<ScoreAccess> consumer) {
+        forAllObjectives(criteria, holder, consumer, this.scoreboards);
     }
 }
