@@ -2535,7 +2535,13 @@
          }
      }
  
-@@ -2208,7 +_,7 @@
+@@ -2203,12 +_,13 @@
+     @Override
+     public void handleChatSessionUpdate(final ServerboundChatSessionUpdatePacket packet) {
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
++        if (!server.enforceSecureProfile()) return; // KigPaper - don't init session if secure profiles are disabled
+         RemoteChatSession.Data newChatSession = packet.chatSession();
+         ProfilePublicKey.Data oldProfileKey = this.chatSession != null ? this.chatSession.profilePublicKey().data() : null;
          ProfilePublicKey.Data newProfileKey = newChatSession.profilePublicKey();
          if (!Objects.equals(oldProfileKey, newProfileKey)) {
              if (oldProfileKey != null && newProfileKey.expiresAt().isBefore(oldProfileKey.expiresAt())) {
