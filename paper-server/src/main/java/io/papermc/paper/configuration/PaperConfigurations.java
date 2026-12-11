@@ -2,6 +2,7 @@ package io.papermc.paper.configuration;
 
 import com.google.common.collect.Table;
 import com.mojang.logging.LogUtils;
+import com.playkig.kigpaper.config.KigConfigurations;
 import io.leangen.geantyref.TypeToken;
 import io.papermc.paper.configuration.docs.ConfigDocsExporter;
 import io.papermc.paper.configuration.docs.DocsHints;
@@ -153,11 +154,13 @@ public class PaperConfigurations extends Configurations<GlobalConfiguration, Wor
         map.require(WORLD_KEY)
     );
 
-
-
+    // KigPaper
+    private final KigConfigurations kigConfigurations;
 
     public PaperConfigurations(final Path globalFolder) {
         super(globalFolder, GlobalConfiguration.class, WorldConfiguration.class, GLOBAL_CONFIG_FILE_NAME, WORLD_DEFAULTS_CONFIG_FILE_NAME, WORLD_CONFIG_FILE_NAME);
+        // KigPaper
+        kigConfigurations = new KigConfigurations(globalFolder);
     }
 
     @Override
@@ -247,6 +250,8 @@ public class PaperConfigurations extends Configurations<GlobalConfiguration, Wor
     public GlobalConfiguration initializeGlobalConfiguration(final DedicatedServer server) throws ConfigurateException {
         GlobalConfiguration configuration = super.initializeGlobalConfiguration(server);
         GlobalConfiguration.set(configuration);
+        // KigPaper
+        kigConfigurations.initializeGlobalConfiguration(server);
         return configuration;
     }
 
@@ -419,6 +424,8 @@ public class PaperConfigurations extends Configurations<GlobalConfiguration, Wor
         } catch (final Exception ex) {
             throw new RuntimeException("Could not reload paper configuration files", ex);
         }
+        // KigPaper
+        kigConfigurations.reloadConfigs(server);
     }
 
     private static List<Definition<? extends Annotation, ?, ? extends FieldProcessor.Factory<?, ?>>> defaultFieldProcessors() {
