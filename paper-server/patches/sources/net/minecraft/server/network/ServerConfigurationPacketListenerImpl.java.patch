@@ -28,18 +28,20 @@
  
      @Override
      protected GameProfile playerProfile() {
-@@ -66,6 +_,11 @@
+@@ -66,7 +_,12 @@
  
      @Override
      public void onDisconnect(final DisconnectionDetails details) {
+-        LOGGER.info("{} ({}) lost connection: {}", this.gameProfile.name(), this.gameProfile.id(), details.reason().getString());
 +        // Paper start - Debugging
 +        if (this.server.isDebugging()) {
 +            ServerConfigurationPacketListenerImpl.LOGGER.info("{} ({}) lost connection: {}, while in configuration phase {}", this.gameProfile.name(), this.gameProfile.id(), details.reason().getString(), this.currentTask != null ? this.currentTask.type().id() : "null");
 +        } else
 +        // Paper end
-         LOGGER.info("{} ({}) lost connection: {}", this.gameProfile.name(), this.gameProfile.id(), details.reason().getString());
++        // LOGGER.info("{} ({}) lost connection: {}", this.gameProfile.name(), this.gameProfile.id(), details.reason().getString()); // KigPaper - debloat
          if (this.prepareSpawnTask != null) {
              this.prepareSpawnTask.close();
+             this.prepareSpawnTask = null;
 @@ -81,10 +_,15 @@
      }
  

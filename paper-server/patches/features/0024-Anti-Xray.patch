@@ -215,10 +215,10 @@ index d12e62ce2f48aa91f37e6ded136e182f21a68d07..ecb8dd1eee1d0f8fd205a7e04ae26f3f
          if (io.papermc.paper.event.packet.PlayerChunkLoadEvent.getHandlerList().getRegisteredListeners().length > 0) {
              new io.papermc.paper.event.packet.PlayerChunkLoadEvent(new org.bukkit.craftbukkit.CraftChunk(chunk), connection.getPlayer().getBukkitEntity()).callEvent();
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 5502fd23bd55dabd3f6da72abb206269b937272e..8a6e3dee078ec943ec191ef6b0a4ceaafc3a24e9 100644
+index 75f6d9066880615bdbe45a0d3c8bfac944abe38f..dd57add2cf33503703e30aa01a18aab921c314dc 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
-@@ -333,7 +333,7 @@ public abstract class PlayerList {
+@@ -336,7 +336,7 @@ public abstract class PlayerList {
                  .getOrThrow(net.minecraft.world.level.biome.Biomes.PLAINS);
              player.connection.send(new net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket(
                  new net.minecraft.world.level.chunk.EmptyLevelChunk(level, player.chunkPosition(), plains),

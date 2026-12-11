@@ -54,7 +54,7 @@
          if (this.state == ServerLoginPacketListenerImpl.State.VERIFYING) {
              this.verifyLoginAndFinishConnectionSetup(Objects.requireNonNull(this.resolvedUserProfile));
          }
-@@ -92,16 +_,39 @@
+@@ -92,19 +_,42 @@
              this.finishLoginAndWaitForClient(this.resolvedUserProfile);
          }
  
@@ -84,7 +84,7 @@
 +    // Paper start
 +    public void disconnectAsync(Component reason) {
 +        try {
-+            LOGGER.info("Disconnecting {}: {}", this.getUserName(), reason.getString());
++            //LOGGER.info("Disconnecting {}: {}", this.getUserName(), reason.getString()); // KigPaper - debloat
 +            this.connection.send(new ClientboundLoginDisconnectPacket(reason), net.minecraft.network.PacketSendListener.thenRun(() -> this.connection.disconnect(reason)));
 +            this.connection.handleConnectionDisconnectOnNextTick = true;
 +        } catch (Exception var3) {
@@ -94,7 +94,20 @@
 +    // Paper end
      public void disconnect(final Component component) {
          try {
-             LOGGER.info("Disconnecting {}: {}", this.getUserName(), component.getString());
+-            LOGGER.info("Disconnecting {}: {}", this.getUserName(), component.getString());
++            // LOGGER.info("Disconnecting {}: {}", this.getUserName(), component.getString()); // KigPaper - debloat
+             this.connection.send(new ClientboundLoginDisconnectPacket(component));
+             this.connection.disconnect(component);
+         } catch (Exception e) {
+@@ -118,7 +_,7 @@
+ 
+     @Override
+     public void onDisconnect(final DisconnectionDetails details) {
+-        LOGGER.info("{} lost connection: {}", this.getUserName(), details.reason().getString());
++        // LOGGER.info("{} lost connection: {}", this.getUserName(), details.reason().getString()); // KigPaper - debloat
+     }
+ 
+     public String getUserName() {
 @@ -129,7 +_,14 @@
      @Override
      public void handleHello(final ServerboundHelloPacket packet) {
@@ -132,7 +145,7 @@
 +                        GameProfile gameprofile = ServerLoginPacketListenerImpl.this.createOfflineProfile(this.requestedUsername);
 +
 +                        gameprofile = ServerLoginPacketListenerImpl.this.callPlayerPreLoginEvents(gameprofile); // Paper - Add more fields to AsyncPlayerPreLoginEvent
-+                        ServerLoginPacketListenerImpl.LOGGER.info("UUID of player {} is {}", gameprofile.name(), gameprofile.id());
++                        // ServerLoginPacketListenerImpl.LOGGER.info("UUID of player {} is {}", gameprofile.name(), gameprofile.id()); // KigPaper - debloat
 +                        this.startOfflineClientVerification(gameprofile);
 +                    } catch (Exception ex) {
 +                        ServerLoginPacketListenerImpl.this.disconnect("Failed to verify username!");
@@ -184,13 +197,14 @@
                          .hasJoinedServer(clientName, sessionKeys.computeKeysAuthenticationDigest(), this.getAddress());
                      if (result != null) {
                          GameProfile profile = result.profile();
+-                        ServerLoginPacketListenerImpl.LOGGER.info("UUID of player {} is {}", profile.name(), profile.id());
 +                        // CraftBukkit start - fire PlayerPreLoginEvent
 +                        if (!ServerLoginPacketListenerImpl.this.connection.isConnected()) {
 +                            return;
 +                        }
 +                        profile = ServerLoginPacketListenerImpl.this.callPlayerPreLoginEvents(profile); // Paper - Add more fields to AsyncPlayerPreLoginEvent
 +                        // CraftBukkit end
-                         ServerLoginPacketListenerImpl.LOGGER.info("UUID of player {} is {}", profile.name(), profile.id());
++                        // ServerLoginPacketListenerImpl.LOGGER.info("UUID of player {} is {}", profile.name(), profile.id()); // KigPaper - debloat
                          ServerLoginPacketListenerImpl.this.serverActivityMonitor.reportLoginActivity();
                          ServerLoginPacketListenerImpl.this.applyConnectionEncryption(profile, sessionKeys);
                      } else if (ServerLoginPacketListenerImpl.this.server.isSingleplayer()) {
@@ -332,7 +346,7 @@
 +            authenticatorPool.execute(() -> {
 +                try {
 +                    final GameProfile gameprofile = this.callPlayerPreLoginEvents(this.resolvedUserProfile);
-+                    ServerLoginPacketListenerImpl.LOGGER.info("UUID of player {} is {}", gameprofile.name(), gameprofile.id());
++                    // ServerLoginPacketListenerImpl.LOGGER.info("UUID of player {} is {}", gameprofile.name(), gameprofile.id()); // KigPaper - debloat
 +                    ServerLoginPacketListenerImpl.this.startOfflineClientVerification(gameprofile);
 +                } catch (Exception ex) {
 +                    disconnect("Failed to verify username!");
