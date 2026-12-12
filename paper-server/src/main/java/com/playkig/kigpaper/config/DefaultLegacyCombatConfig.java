@@ -1,6 +1,7 @@
 package com.playkig.kigpaper.config;
 
 import io.papermc.paper.configuration.ConfigurationPart;
+import org.jspecify.annotations.NonNull;
 
 public class DefaultLegacyCombatConfig extends ConfigurationPart implements LegacyCombatConfig {
   public boolean disableSweepingAttacks = false;
@@ -11,6 +12,7 @@ public class DefaultLegacyCombatConfig extends ConfigurationPart implements Lega
   public boolean airborneVerticalKnockback = false;
   public boolean zeroDamageHits = false;
   public boolean independentExtraKnockback = false;
+  public DefaultKnockbackConfig knockbackConfig;
 
   @Override
   public boolean disableSweepingAttacks() {
@@ -50,5 +52,10 @@ public class DefaultLegacyCombatConfig extends ConfigurationPart implements Lega
   @Override
   public boolean independentExtraKnockback() {
     return independentExtraKnockback;
+  }
+
+  @Override
+  public @NonNull KnockbackConfig knockbackConfig() {
+    return knockbackConfig;
   }
 }

@@ -1,0 +1,400 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: RoccoDev <hey@rocco.dev>
+Date: Sat, 12 Dec 2026 21:46:55 +0100
+Subject: [PATCH] Legacy Combat
+
+
+diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
+index a6033a07a90b4a2e95f66f18a64408cb89ec9402..cc9d44952ba7397eb72a87475d7c60f7353df933 100644
+--- a/net/minecraft/world/entity/LivingEntity.java
++++ b/net/minecraft/world/entity/LivingEntity.java
+@@ -5,6 +5,9 @@ import com.google.common.base.Objects;
+ import com.google.common.collect.ImmutableList;
+ import com.mojang.datafixers.util.Pair;
+ import com.mojang.logging.LogUtils;
++import com.playkig.kigpaper.config.KigPaperConfig;
++import com.playkig.kigpaper.config.KnockbackConfig;
++import com.playkig.kigpaper.config.LegacyCombatConfig;
+ import it.unimi.dsi.fastutil.doubles.DoubleDoubleImmutablePair;
+ import it.unimi.dsi.fastutil.objects.Object2LongMap;
+ import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
+@@ -1515,7 +1518,8 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+             if (!this.actuallyHurt(level, source, (float)event.getFinalDamage(), event)) { // Paper - fix invulnerability reduction in EntityDamageEvent - no longer subtract lastHurt, that is part of the damage event calc now
+                 return false;
+             }
+-            if (this instanceof ServerPlayer && event.getDamage() == 0 && originalDamage == 0 && (source.getWeaponItem() == null || !source.getWeaponItem().is(ItemTags.KNOCKS_BACK_PLAYERS_EVEN_WITH_ZERO_DAMAGE))) return false; // Paper - revert to vanilla damage - players are not affected by damage that is 0 - skip damage if the vanilla damage is 0 and was not modified by plugins in the event.
++            // KigPaper - legacy combat
++            if (this instanceof ServerPlayer player && !player.legacyCombatConfig().zeroDamageHits() && event.getDamage() == 0 && originalDamage == 0 && (source.getWeaponItem() == null || !source.getWeaponItem().is(ItemTags.KNOCKS_BACK_PLAYERS_EVEN_WITH_ZERO_DAMAGE))) return false; // Paper - revert to vanilla damage - players are not affected by damage that is 0 - skip damage if the vanilla damage is 0 and was not modified by plugins in the event.
+             // CraftBukkit end
+             this.lastHurt = damage;
+             tookFullDamage = false;
+@@ -1528,7 +1532,8 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+             if (!this.actuallyHurt(level, source, (float)event.getFinalDamage(), event)) {
+                 return false;
+             }
+-            if (this instanceof ServerPlayer && event.getDamage() == 0 && originalDamage == 0 && (source.getWeaponItem() == null || !source.getWeaponItem().is(ItemTags.KNOCKS_BACK_PLAYERS_EVEN_WITH_ZERO_DAMAGE))) return false; // Paper - revert to vanilla damage - players are not affected by damage that is 0 - skip damage if the vanilla damage is 0 and was not modified by plugins in the event.
++            // KigPaper - legacy combat
++            if (this instanceof ServerPlayer player && !player.legacyCombatConfig().zeroDamageHits() && event.getDamage() == 0 && originalDamage == 0 && (source.getWeaponItem() == null || !source.getWeaponItem().is(ItemTags.KNOCKS_BACK_PLAYERS_EVEN_WITH_ZERO_DAMAGE))) return false; // Paper - revert to vanilla damage - players are not affected by damage that is 0 - skip damage if the vanilla damage is 0 and was not modified by plugins in the event.
+             this.lastHurt = damage;
+             this.damageCooldownTime = this.invulnerableDuration; // CraftBukkit - restore use of maxNoDamageTicks
+             // this.actuallyHurt(level, source, damage);
+@@ -2125,12 +2130,23 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+                 zd = (this.random.nextDouble() - this.random.nextDouble()) * 0.01;
+             }
+ 
++            // KigPaper start - legacy combat
++            LegacyCombatConfig legacyCombat = KigPaperConfig.get().legacyCombat();
++            if (this instanceof Player player) {
++                legacyCombat = player.legacyCombatConfig();
++            } else if (attacker instanceof Player player) {
++                legacyCombat = player.legacyCombatConfig();
++            }
++            KnockbackConfig kbConfig = legacyCombat.knockbackConfig();
++
+             Vec3 deltaVector = new Vec3(xd, 0.0, zd).normalize().scale(power);
+             Vec3 targetMovement = new Vec3( // Paper - knockback events
+-                deltaMovement.x / 2.0 - deltaVector.x,
+-                this.onGround() ? Math.min(0.4, deltaMovement.y / 2.0 + power) : deltaMovement.y,
+-                deltaMovement.z / 2.0 - deltaVector.z
++                deltaMovement.x / kbConfig.friction() - deltaVector.x * kbConfig.horizontalMult(),
++                this.onGround() || legacyCombat.airborneVerticalKnockback()
++                        ? Math.min(0.4, deltaMovement.y / kbConfig.friction() + power * kbConfig.verticalMult()) : deltaMovement.y,
++                deltaMovement.z / kbConfig.friction() - deltaVector.z * kbConfig.horizontalMult()
+             );
++            // KigPaper end
+             // Paper start - knockback events
+             Vec3 knockback = targetMovement.subtract(deltaMovement);
+             io.papermc.paper.event.entity.EntityKnockbackEvent event = CraftEventFactory.callEntityKnockbackEvent(this.getBukkitEntity(), attacker, attacker, eventCause, power, knockback);
+diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
+index 77cd6e5267dd6dbb355051f0368237c70868583e..faa43be916c99bdbffc110206bb57cbc79055671 100644
+--- a/net/minecraft/world/entity/player/Player.java
++++ b/net/minecraft/world/entity/player/Player.java
+@@ -13,6 +13,9 @@ import java.util.Locale;
+ import java.util.Optional;
+ import java.util.OptionalInt;
+ import java.util.function.Predicate;
++
++import com.playkig.kigpaper.config.KigPaperConfig;
++import com.playkig.kigpaper.config.LegacyCombatConfig;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
+ import net.minecraft.core.GlobalPos;
+@@ -186,6 +189,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+     public float hurtDir;
+     public boolean affectsSpawning = true; // Paper - Affects Spawning API
+     public net.kyori.adventure.util.TriState flyingFallDamage = net.kyori.adventure.util.TriState.NOT_SET; // Paper - flying fall damage
++    private @Nullable LegacyCombatConfig legacyCombatConfig; // KigPaper - legacy combat
+ 
+     // CraftBukkit start
+     public boolean fauxSleeping;
+@@ -1085,6 +1089,18 @@ public abstract class Player extends Avatar implements ContainerUser {
+             );
+     }
+ 
++    // KigPaper start - legacy combat
++    public LegacyCombatConfig legacyCombatConfig() {
++        return this.legacyCombatConfig != null ? this.legacyCombatConfig : KigPaperConfig.get().legacyCombat();
++    }
++
++    public void setLegacyCombatConfig(LegacyCombatConfig config) {
++        com.google.common.base.Preconditions.checkNotNull(config);
++        com.google.common.base.Preconditions.checkNotNull(config.knockbackConfig());
++        this.legacyCombatConfig = config;
++    }
++    // KigPaper end
++
+     public void attack(final Entity entity) {
+         // Paper start - PlayerAttackEntityEvent
+         boolean willAttack = !this.cannotAttack(entity); // Vanilla logic
+@@ -1094,6 +1110,9 @@ public abstract class Player extends Avatar implements ContainerUser {
+             willAttack
+         );
+ 
++        // KigPaper - legacy combat
++        LegacyCombatConfig legacyCombat = legacyCombatConfig();
++
+         if (playerAttackEntityEvent.callEvent() && willAttack) { // Logic moved to willAttack local variable.
+         // Paper end - PlayerAttackEntityEvent
+             float baseDamage = this.isAutoSpinAttack() ? this.autoSpinAttackDmg : (float)this.getAttributeValue(Attributes.ATTACK_DAMAGE);
+@@ -1109,7 +1128,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+                     boolean fullStrengthAttack = attackStrengthScale > 0.9F;
+                     boolean knockbackAttack;
+                     if (this.isSprinting() && fullStrengthAttack) {
+-                        this.playServerSideSound(SoundEvents.PLAYER_ATTACK_KNOCKBACK);
++                        if (!legacyCombat.legacyHitSounds()) this.playServerSideSound(SoundEvents.PLAYER_ATTACK_KNOCKBACK); // KigPaper - legacy combat
+                         knockbackAttack = true;
+                     } else {
+                         knockbackAttack = false;
+@@ -1146,7 +1165,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+                         this.damageStatsAndHearts(entity, oldLivingEntityHealth);
+                         this.causeFoodExhaustion(this.level().paperConfig().hunger.combatExhaustion, org.bukkit.event.entity.EntityExhaustionEvent.ExhaustionReason.ATTACK); // CraftBukkit - EntityExhaustionEvent // Spigot - Change to use configurable value
+                     } else {
+-                        this.playServerSideSound(SoundEvents.PLAYER_ATTACK_NODAMAGE);
++                        if (!legacyCombat.legacyHitSounds()) this.playServerSideSound(SoundEvents.PLAYER_ATTACK_NODAMAGE); // KigPaper - legacy combat
+                     }
+                 }
+ 
+@@ -1187,10 +1206,11 @@ public abstract class Player extends Avatar implements ContainerUser {
+             && !this.isMobilityRestricted()
+             && !this.isPassenger()
+             && entity instanceof LivingEntity
+-            && !this.isSprinting();
++            && (!this.isSprinting() || legacyCombatConfig().allowSprintCriticals()); // KigPaper - legacy combat
+     }
+ 
+     private boolean isSweepAttack(final boolean fullStrengthAttack, final boolean criticalAttack, final boolean knockbackAttack) {
++        if (legacyCombatConfig().disableSweepingAttacks()) return false; // KigPaper - legacy combat
+         if (fullStrengthAttack && !criticalAttack && !knockbackAttack && this.onGround()) {
+             double approximateSpeedSq = this.getKnownMovement().horizontalDistanceSqr();
+             double maxSpeedForSweepAttack = this.getSpeed() * 2.5;
+@@ -1210,12 +1230,15 @@ public abstract class Player extends Avatar implements ContainerUser {
+         final boolean stabAttack,
+         final float magicBoost
+     ) {
++        // KigPaper - legacy combat
++        LegacyCombatConfig legacyCombat = legacyCombatConfig();
++
+         if (criticalAttack) {
+-            this.playServerSideSound(SoundEvents.PLAYER_ATTACK_CRIT);
++            if (!legacyCombat.legacyHitSounds()) this.playServerSideSound(SoundEvents.PLAYER_ATTACK_CRIT); // KigPaper - legacy combat
+             this.crit(entity);
+         }
+ 
+-        if (!criticalAttack && !sweepAttack && !stabAttack) {
++        if (!criticalAttack && !sweepAttack && !stabAttack && !legacyCombat.legacyHitSounds()) { // KigPaper - legacy combat
+             this.playServerSideSound(fullStrengthAttack ? SoundEvents.PLAYER_ATTACK_STRONG : SoundEvents.PLAYER_ATTACK_WEAK);
+         }
+ 
+@@ -1228,7 +1251,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+         if (entity instanceof LivingEntity livingEntity) {
+             float actualDamage = oldLivingEntityHealth - livingEntity.getHealth();
+             this.awardStat(Stats.DAMAGE_DEALT, Math.round(actualDamage * 10.0F));
+-            if (this.level() instanceof ServerLevel && actualDamage > 2.0F) {
++            if (this.level() instanceof ServerLevel && actualDamage > 2.0F && !legacyCombatConfig().disableDamageParticles()) { // KigPaper - legacy combat
+                 int count = (int)(actualDamage * 0.5);
+                 ((ServerLevel)this.level())
+                     .sendParticles(ParticleTypes.DAMAGE_INDICATOR, entity.getX(), entity.getY(0.5), entity.getZ(), count, 0.1, 0.0, 0.1, 0.2);
+@@ -1278,7 +1301,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+         final boolean comesFromEffect
+     ) {
+         if (knockbackAmount > 0.0F) {
+-            if (entity instanceof LivingEntity livingTarget) {
++            if (entity instanceof LivingEntity livingTarget && !legacyCombatConfig().independentExtraKnockback()) { // KigPaper - legacy combat
+                 livingTarget.knockback(
+                     knockbackAmount, Mth.sin(this.getYRot() * Mth.DEG_TO_RAD), -Mth.cos(this.getYRot() * Mth.DEG_TO_RAD), damageSource, damage, comesFromEffect, this, io.papermc.paper.event.entity.EntityKnockbackEvent.Cause.ENTITY_ATTACK // Paper - knockback events
+                 );
+diff --git a/net/minecraft/world/entity/projectile/FishingHook.java b/net/minecraft/world/entity/projectile/FishingHook.java
+index c579065df36567377d7898508dc9bc494dbe01d2..71d8c19b797b9300e4b90b84cca4ccaa4509d7b5 100644
+--- a/net/minecraft/world/entity/projectile/FishingHook.java
++++ b/net/minecraft/world/entity/projectile/FishingHook.java
+@@ -124,6 +124,9 @@ public class FishingHook extends Projectile {
+         this.setXRot((float)(Mth.atan2(newMovement.y, newMovement.horizontalDistance()) * (180.0F / (float)Math.PI)));
+         this.yRotO = this.getYRot();
+         this.xRotO = this.getXRot();
++        // KigPaper - legacy combat
++        ProjectileUtil.kigpaper$initLegacy(this);
++        if (legacyMechanics) shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0f, 1.5f, 1.0f);
+     }
+ 
+     @Override
+@@ -253,7 +256,7 @@ public class FishingHook extends Projectile {
+                 }
+             }
+ 
+-            if (!fluidState.is(FluidTags.WATER) && !this.onGround() && this.hookedIn == null) {
++            if (!legacyMechanics && !fluidState.is(FluidTags.WATER) && !this.onGround() && this.hookedIn == null) { // KigPaper - legacy combat, moved down
+                 this.addDeltaMovement(0.0, -this.getDefaultGravity(), 0.0);
+             }
+ 
+@@ -264,6 +267,12 @@ public class FishingHook extends Projectile {
+                 this.setDeltaMovement(Vec3.ZERO);
+             }
+ 
++            // KigPaper start - legacy combat, 1.8 gravity
++            if (legacyMechanics && !fluidState.is(FluidTags.WATER) && !this.onGround() && this.hookedIn == null) {
++                this.addDeltaMovement(0.0, -0.04, 0.0);
++            }
++            // KigPaper end
++
+             double inertia = 0.92;
+             this.setDeltaMovement(this.getDeltaMovement().scale(0.92));
+             this.reapplyPosition();
+diff --git a/net/minecraft/world/entity/projectile/Projectile.java b/net/minecraft/world/entity/projectile/Projectile.java
+index c78bf7fecfb76463d636f662be4c72db1435c399..0651898dee22333b3c082fec3e97e72d6cea82e8 100644
+--- a/net/minecraft/world/entity/projectile/Projectile.java
++++ b/net/minecraft/world/entity/projectile/Projectile.java
+@@ -57,6 +57,7 @@ public abstract class Projectile extends Entity implements TraceableEntity {
+     public boolean hasBeenShot = false;
+     private @Nullable Entity lastDeflectedBy;
+     protected boolean hitCancelled = false; // CraftBukkit
++    public boolean legacyMechanics; // KigPaper - legacy combat
+ 
+     protected Projectile(final EntityType<? extends Projectile> type, final Level level) {
+         super(type, level);
+@@ -80,6 +81,7 @@ public abstract class Projectile extends Entity implements TraceableEntity {
+ 
+     protected void setOwner(final @Nullable EntityReference<Entity> owner) {
+         this.owner = owner;
++        if (getOwner() instanceof Player player) legacyMechanics = player.legacyCombatConfig().legacyProjectiles(); // KigPaper - legacy combat
+     }
+ 
+     public void setOwner(final @Nullable Entity owner) {
+@@ -159,6 +161,19 @@ public abstract class Projectile extends Entity implements TraceableEntity {
+     }
+ 
+     public Vec3 getMovementToShoot(final double xd, final double yd, final double zd, final float pow, final float uncertainty) {
++        // KigPaper start - legacy combat
++        if (legacyMechanics) {
++            boolean arrow = this instanceof AbstractArrow;
++            double mx = arrow && this.random.nextBoolean() ? -1 : 1;
++            double my = arrow && this.random.nextBoolean() ? -1 : 1;
++            double mz = arrow && this.random.nextBoolean() ? -1 : 1;
++            return new Vec3(xd, yd, zd).normalize().add(
++                    this.random.nextGaussian() * mx * 0.0075 * uncertainty,
++                    this.random.nextGaussian() * my * 0.0075 * uncertainty,
++                    this.random.nextGaussian() * mz * 0.0075 * uncertainty
++            ).scale(pow);
++        }
++        // KigPaper end
+         return new Vec3(xd, yd, zd)
+             .normalize()
+             .add(
+@@ -184,6 +199,13 @@ public abstract class Projectile extends Entity implements TraceableEntity {
+         float xd = -Mth.sin(yRot * Mth.DEG_TO_RAD) * Mth.cos(xRot * Mth.DEG_TO_RAD);
+         float yd = -Mth.sin((xRot + yOffset) * Mth.DEG_TO_RAD);
+         float zd = Mth.cos(yRot * Mth.DEG_TO_RAD) * Mth.cos(xRot * Mth.DEG_TO_RAD);
++        // KigPaper start - legacy combat
++        if (legacyMechanics || source instanceof Player player && player.legacyCombatConfig().legacyProjectiles()) {
++            xd *= 0.4f;
++            yd *= 0.4f;
++            zd *= 0.4f;
++        }
++        // KigPaper end
+         this.shoot(xd, yd, zd, pow, uncertainty);
+         Vec3 sourceMovement = source.getKnownMovement();
+         // Paper start - allow disabling relative velocity
+@@ -507,7 +529,9 @@ public abstract class Projectile extends Entity implements TraceableEntity {
+             }
+         }
+         // Paper end - Cancel hit for vanished entities
+-        return owner == null || this.leftOwner || !owner.isPartOfSameEntityGraph(entity);
++        // KigPaper - legacy combat
++        boolean leftOwner = this.leftOwner || (legacyMechanics && tickCount >= 5);
++        return owner == null || leftOwner || !owner.isPartOfSameEntityGraph(entity);
+     }
+ 
+     protected void updateRotation() {
+diff --git a/net/minecraft/world/entity/projectile/ProjectileUtil.java b/net/minecraft/world/entity/projectile/ProjectileUtil.java
+index 43fd82c988f03906c5abe2cc78fafc34bd31f38b..4d64a920acc1093949e762461c6afaae4183ee3f 100644
+--- a/net/minecraft/world/entity/projectile/ProjectileUtil.java
++++ b/net/minecraft/world/entity/projectile/ProjectileUtil.java
+@@ -10,6 +10,8 @@ import net.minecraft.util.Mth;
+ import net.minecraft.world.InteractionHand;
+ import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.entity.LivingEntity;
++import net.minecraft.world.entity.Pose;
++import net.minecraft.world.entity.player.Player;
+ import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+ import net.minecraft.world.item.ArrowItem;
+ import net.minecraft.world.item.Item;
+@@ -151,9 +153,26 @@ public final class ProjectileUtil {
+     }
+ 
+     public static float computeMargin(final Entity source) {
++        if (source instanceof Projectile proj && proj.legacyMechanics) return 0.3f; // KigPaper - legacy combat
+         return Math.max(0.0F, Math.min(0.3F, (source.tickCount - 2) / 20.0F));
+     }
+ 
++    // KigPaper start - legacy combat
++    public static void kigpaper$initLegacy(final Projectile projectile) {
++        if (!(projectile.getOwner() instanceof Player player) || !player.legacyCombatConfig().legacyProjectiles()) {
++            return;
++        }
++        double x = player.getX() - (Mth.cos(player.getYRot() * Mth.DEG_TO_RAD) * 0.16F);
++        double y = player.getEyeY() - 0.1;
++        if (player.isCrouching()) {
++            // 1.8 sneaking difference - TODO: wouldn't it be good to follow new vanilla default here?
++            y += 1.54 - player.getEyeHeight(Pose.CROUCHING);
++        }
++        double z = player.getZ() - (Mth.sin(player.getYRot() * Mth.DEG_TO_RAD) * 0.16F);
++        projectile.absSnapTo(x, y, z, player.getYRot(), player.getXRot());
++    }
++    // KigPaper end
++
+     public static @Nullable EntityHitResult getEntityHitResult(
+         final Level level,
+         final Entity source,
+diff --git a/net/minecraft/world/entity/projectile/ThrowableProjectile.java b/net/minecraft/world/entity/projectile/ThrowableProjectile.java
+index 4e8a744f826ce1ec3d2c14545c59e6521ec570ca..072cee0d61eefcc15d565ec0631f17a6368f21dc 100644
+--- a/net/minecraft/world/entity/projectile/ThrowableProjectile.java
++++ b/net/minecraft/world/entity/projectile/ThrowableProjectile.java
+@@ -42,8 +42,12 @@ public abstract class ThrowableProjectile extends Projectile {
+     @Override
+     public void tick() {
+         this.handleFirstTickBubbleColumn();
+-        this.applyGravity();
+-        this.applyInertia();
++        // KigPaper start - legacy combat, moved down, reordered
++        if (!legacyMechanics) {
++            this.applyGravity();
++            this.applyInertia();
++        }
++        // KigPaper end
+         HitResult result = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
+         Vec3 newPosition;
+         if (result.getType() != HitResult.Type.MISS) {
+@@ -52,11 +56,21 @@ public abstract class ThrowableProjectile extends Projectile {
+             newPosition = this.position().add(this.getDeltaMovement());
+         }
+ 
++        // KigPaper start - legacy combat
++        if (legacyMechanics) {
++            this.applyInertia();
++            this.applyGravity();
++            if (result.getType() != HitResult.Type.MISS && this.isAlive()) {
++                this.preHitTargetOrDeflectSelf(result);
++            }
++        }
++        // KigPaper end
++
+         this.setPos(newPosition);
+         this.updateRotation();
+         this.applyEffectsFromBlocks();
+         super.tick();
+-        if (result.getType() != HitResult.Type.MISS && this.isAlive()) {
++        if (!legacyMechanics && result.getType() != HitResult.Type.MISS && this.isAlive()) { // KigPaper - legacy combat, moved up
+             this.preHitTargetOrDeflectSelf(result); // CraftBukkit - projectile hit event
+         }
+     }
+diff --git a/net/minecraft/world/entity/projectile/arrow/AbstractArrow.java b/net/minecraft/world/entity/projectile/arrow/AbstractArrow.java
+index f7d6a3237e414ccf90d0a12a2d5f30aa9ef55151..9beff2f18de376978c12fc530c3d6f956a4238bd 100644
+--- a/net/minecraft/world/entity/projectile/arrow/AbstractArrow.java
++++ b/net/minecraft/world/entity/projectile/arrow/AbstractArrow.java
+@@ -117,6 +117,7 @@ public abstract class AbstractArrow extends Projectile {
+                 this.setPierceLevel((byte)pierceLevel);
+             }
+         }
++        ProjectileUtil.kigpaper$initLegacy(this); // KigPaper - legacy combat
+     }
+ 
+     protected AbstractArrow(
+diff --git a/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrowableItemProjectile.java b/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrowableItemProjectile.java
+index a7b1f28c4bbcfe8815cb4c88a4fb21f084142e31..b201a895a5e78e49c54f251fd789e7216edaadd5 100644
+--- a/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrowableItemProjectile.java
++++ b/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrowableItemProjectile.java
+@@ -6,6 +6,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
+ import net.minecraft.world.entity.EntityType;
+ import net.minecraft.world.entity.LivingEntity;
+ import net.minecraft.world.entity.projectile.ItemSupplier;
++import net.minecraft.world.entity.projectile.ProjectileUtil;
+ import net.minecraft.world.entity.projectile.ThrowableProjectile;
+ import net.minecraft.world.item.Item;
+ import net.minecraft.world.item.ItemStack;
+@@ -34,6 +35,7 @@ public abstract class ThrowableItemProjectile extends ThrowableProjectile implem
+     ) {
+         this(type, owner.getX(), owner.getEyeY() - 0.1F, owner.getZ(), level, itemStack);
+         this.setOwner(owner);
++        ProjectileUtil.kigpaper$initLegacy(this); // KigPaper
+     }
+ 
+     public void setItem(final ItemStack source) {

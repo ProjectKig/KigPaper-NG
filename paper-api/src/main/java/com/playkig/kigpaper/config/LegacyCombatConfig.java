@@ -1,5 +1,7 @@
 package com.playkig.kigpaper.config;
 
+import org.jspecify.annotations.NonNull;
+
 public interface LegacyCombatConfig {
   boolean disableSweepingAttacks();
   boolean allowSprintCriticals();
@@ -9,4 +11,5 @@ public interface LegacyCombatConfig {
   boolean airborneVerticalKnockback();
   boolean zeroDamageHits();
   boolean independentExtraKnockback();
+  @NonNull KnockbackConfig knockbackConfig();
 }
