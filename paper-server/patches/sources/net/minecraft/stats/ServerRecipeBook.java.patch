@@ -1,5 +1,14 @@
 --- a/net/minecraft/stats/ServerRecipeBook.java
 +++ b/net/minecraft/stats/ServerRecipeBook.java
+@@ -11,6 +_,8 @@
+ import java.util.Set;
+ import java.util.function.Consumer;
+ import java.util.function.Predicate;
++
++import com.playkig.kigpaper.config.KigPaperConfig;
+ import net.minecraft.advancements.triggers.CriteriaTriggers;
+ import net.minecraft.network.protocol.game.ClientboundRecipeBookAddPacket;
+ import net.minecraft.network.protocol.game.ClientboundRecipeBookRemovePacket;
 @@ -63,17 +_,21 @@
          for (RecipeHolder<?> recipe : recipes) {
              ResourceKey<Recipe<?>> id = recipe.id();
@@ -20,7 +29,7 @@
          }
  
 -        if (!recipesToAdd.isEmpty()) {
-+        if (!recipesToAdd.isEmpty() && player.connection != null) { // SPIGOT-4478 during PlayerLoginEvent
++        if (KigPaperConfig.get().sendRecipeBook() && !recipesToAdd.isEmpty() && player.connection != null) { // SPIGOT-4478 during PlayerLoginEvent // KigPaper
              player.connection.send(new ClientboundRecipeBookAddPacket(recipesToAdd, false));
          }
  
@@ -33,3 +42,11 @@
              player.connection.send(new ClientboundRecipeBookRemovePacket(recipesToRemove));
          }
  
+@@ -114,6 +_,7 @@
+ 
+     public void sendInitialRecipeBook(final ServerPlayer player) {
+         player.connection.send(new ClientboundRecipeBookSettingsPacket(this.getBookSettings().copy()));
++        if (!KigPaperConfig.get().sendRecipeBook()) return; // KigPaper
+         List<ClientboundRecipeBookAddPacket.Entry> recipesToSend = new ArrayList<>(this.known.size());
+ 
+         for (ResourceKey<Recipe<?>> id : this.known) {
