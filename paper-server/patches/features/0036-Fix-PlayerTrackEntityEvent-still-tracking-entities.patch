@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: RoccoDev <hey@rocco.dev>
+Date: Sat, 12 Dec 2026 05:04:22 +0100
+Subject: [PATCH] Fix PlayerTrackEntityEvent still tracking entities
+
+
+diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
+index b984a98e9dec69cd7e80fdab67cc211e6b2c8e21..e3cb6723f88be8fc7662d170e129b902a1e98b59 100644
+--- a/net/minecraft/server/level/ChunkMap.java
++++ b/net/minecraft/server/level/ChunkMap.java
+@@ -1251,6 +1251,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+         private SectionPos lastSectionPos;
+         private boolean sectionPosChanged;
+         public final Set<ServerPlayerConnection> seenBy = new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>(); // Paper - Perf: optimise map impl
++        private final Set<ServerPlayerConnection> ignoredBy = new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>(); // Paper - entity tracking events
+ 
+         // Paper start - optimise entity tracker
+         private long lastChunkUpdate = -1L;
+@@ -1320,6 +1321,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+         public final void moonrise$clearPlayers() {
+             this.lastChunkUpdate = -1;
+             this.lastTrackedChunk = null;
++            this.ignoredBy.clear();
+             if (this.seenBy.isEmpty()) {
+                 return;
+             }
+@@ -1389,6 +1391,8 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+                 if (this.seenBy.isEmpty()) {
+                     ChunkMap.this.level.debugSynchronizers().dropEntity(this.entity);
+                 }
++            } else {
++                this.ignoredBy.remove(player.connection); // Paper - entity tracking events
+             }
+         }
+ 
+@@ -1423,7 +1427,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+                 }
+                 // CraftBukkit end
+                 if (visibleToPlayer) {
+-                    if (this.seenBy.add(player.connection)) {
++                    if (!this.ignoredBy.contains(player.connection) && this.seenBy.add(player.connection)) {
+                         // Paper start - entity tracking events
+                         if (io.papermc.paper.event.player.PlayerTrackEntityEvent.getHandlerList().getRegisteredListeners().length == 0 || new io.papermc.paper.event.player.PlayerTrackEntityEvent(player.getBukkitEntity(), this.entity.getBukkitEntity()).callEvent()) {
+                         this.serverEntity.addPairing(player);
+@@ -1432,6 +1436,9 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+                         }
+ 
+                         ChunkMap.this.level.debugSynchronizers().startTrackingEntity(player, this.entity);
++                        } else {
++                            this.ignoredBy.add(player.connection);
++                            this.seenBy.remove(player.connection);
+                         }
+                         // Paper end - entity tracking events
+                     }
