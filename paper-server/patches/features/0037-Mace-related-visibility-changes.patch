@@ -1,0 +1,91 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: RoccoDev <hey@rocco.dev>
+Date: Sat, 12 Dec 2026 05:54:58 +0100
+Subject: [PATCH] Mace-related visibility changes
+
+
+diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
+index 755f2e083a6af26e4bb8b6b6a0c320e7154e7320..f47da7936aca646da6185c3dafd15caa0820dcd3 100644
+--- a/net/minecraft/server/level/ServerLevel.java
++++ b/net/minecraft/server/level/ServerLevel.java
+@@ -2030,7 +2030,9 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+ 
+         for (ServerPlayer player : this.players) {
+             if (player.distanceToSqr(center) < 4096.0) {
+-                player.connection.send(new ClientboundExplodePacket(center, r, blockCount, explosionParticle, effectiveExplosionSound, blockParticles));
++                // KigPaper - display event
++                if (new com.playkig.kigpaper.event.ExplosionDisplayEvent(player.getBukkitEntity(), source != null ? source.getBukkitEntity() : null).callEvent())
++                    player.connection.send(new ClientboundExplodePacket(center, r, blockCount, explosionParticle, effectiveExplosionSound, blockParticles));
+             }
+         }
+ 
+diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
+index 97bb6d818480430e122366cfcb7e11f8339579d5..7da6930ce706659573d4723adc1c5675db1c7741 100644
+--- a/net/minecraft/server/level/ServerPlayer.java
++++ b/net/minecraft/server/level/ServerPlayer.java
+@@ -1879,7 +1879,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+             Vec3 centered = Vec3.atCenterOf(pos).add(0.0, 0.5, 0.0);
+             int particles = (int)Math.clamp(50.0 * this.fallDistance, 0.0, 200.0);
+             this.level()
+-                .sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, onState), centered.x, centered.y, centered.z, particles, 0.3F, 0.3F, 0.3F, 0.15F);
++                .sendParticlesSource(this, new BlockParticleOption(ParticleTypes.BLOCK, onState), centered.x, centered.y, centered.z, particles, 0.3F, 0.3F, 0.3F, 0.15F); // KigPaper - add source
+             this.spawnExtraParticlesOnFall = false;
+         }
+ 
+diff --git a/net/minecraft/world/item/MaceItem.java b/net/minecraft/world/item/MaceItem.java
+index b0f0e318b813aa972510cef3f28bccb71a7b2109..7837c6fdf49e84e32944aff0a1c72d3de095de6e 100644
+--- a/net/minecraft/world/item/MaceItem.java
++++ b/net/minecraft/world/item/MaceItem.java
+@@ -3,6 +3,7 @@ package net.minecraft.world.item;
+ import java.util.List;
+ import java.util.function.Predicate;
+ import net.minecraft.core.Direction;
++import net.minecraft.network.protocol.game.ClientboundLevelEventPacket;
+ import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.server.level.ServerPlayer;
+@@ -128,14 +129,19 @@ public class MaceItem extends Item {
+     }
+ 
+     private static void knockback(final Level level, final Entity attacker, final Entity entity) {
+-        level.levelEvent(LevelEvent.PARTICLES_SMASH_ATTACK, entity.getOnPos(), 750);
++        // KigPaper start - respect visibility
++        level.levelEvent(attacker, LevelEvent.PARTICLES_SMASH_ATTACK, entity.getOnPos(), 750);
++        if (attacker instanceof ServerPlayer player) {
++            player.connection.send(new ClientboundLevelEventPacket(LevelEvent.PARTICLES_SMASH_ATTACK, entity.getOnPos(), 750, false));
++        }
++        // KigPaper end
+         level.getEntitiesOfClass(LivingEntity.class, entity.getBoundingBox().inflate(3.5), knockbackPredicate(attacker, entity)).forEach(nearby -> {
+             Vec3 direction = nearby.position().subtract(entity.position());
+             double knockbackPower = getKnockbackPower(attacker, nearby, direction);
+             Vec3 knockbackVector = direction.normalize().scale(knockbackPower);
+             if (knockbackPower > 0.0) {
+                 nearby.push(knockbackVector.x, 0.7F, knockbackVector.z, attacker); // Paper - Add EntityKnockbackByEntityEvent and EntityPushedByEntityAttackEvent
+-                if (nearby instanceof ServerPlayer otherPlayer) {
++                if (nearby.needsSync && nearby instanceof ServerPlayer otherPlayer) { // KigPaper - needsSync
+                     otherPlayer.connection.send(new ClientboundSetEntityMotionPacket(otherPlayer));
+                 }
+             }
+diff --git a/net/minecraft/world/item/enchantment/effects/ExplodeEffect.java b/net/minecraft/world/item/enchantment/effects/ExplodeEffect.java
+index 9d97c5b66ac2cce0867d87abdb6599c3b14fb8b5..f41ddff196e9b214b5e48f6a208b70647ea8cdc5 100644
+--- a/net/minecraft/world/item/enchantment/effects/ExplodeEffect.java
++++ b/net/minecraft/world/item/enchantment/effects/ExplodeEffect.java
+@@ -60,7 +60,7 @@ public record ExplodeEffect(
+     @Override
+     public void apply(final ServerLevel serverLevel, final int enchantmentLevel, final EnchantedItemInUse item, final Entity entity, final Vec3 position) {
+         Vec3 pos = position.add(this.offset);
+-        serverLevel.explode(
++        serverLevel.explode0( // KigPaper
+             this.attributeToUser ? entity : null,
+             this.getDamageSource(entity, pos),
+             new SimpleExplosionDamageCalculator(
+@@ -78,7 +78,8 @@ public record ExplodeEffect(
+             this.smallParticle.orElse(null),
+             this.largeParticle.orElse(null),
+             this.blockParticles,
+-            this.sound.orElse(null)
++            this.sound.orElse(null),
++            e -> e.excludeSourceFromDamage = false // KigPaper
+         );
+     }
+ 
