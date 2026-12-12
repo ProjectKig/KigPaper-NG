@@ -61,7 +61,7 @@ index 6668757eb9834e4f8d36f7b0f4fcd2e495764d74..c68acfc3093b1cfa2d349325905b06c6
  
      public static void markMapDirty(final net.minecraft.world.level.saveddata.maps.MapItemSavedData data) {
 diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
-index 31bdc4af8b4e3312015f02d6b8e0019977d70d8d..db0f4c2bb30a057c22dae1c6155781812bb27d4b 100644
+index c5e5f6fe95fc6c7ee1e3a1f9c1d725db2682d791..069921a0ef5c7563d0c0c4a693279fc58fdd990f 100644
 --- a/net/minecraft/server/level/ServerEntity.java
 +++ b/net/minecraft/server/level/ServerEntity.java
 @@ -76,6 +76,10 @@ public class ServerEntity {
@@ -103,7 +103,7 @@ index 31bdc4af8b4e3312015f02d6b8e0019977d70d8d..db0f4c2bb30a057c22dae1c615578181
                  }
              }
  
-@@ -336,6 +342,11 @@ public class ServerEntity {
+@@ -338,6 +344,11 @@ public class ServerEntity {
      }
  
      public void removePairing(final ServerPlayer player) {
@@ -115,7 +115,7 @@ index 31bdc4af8b4e3312015f02d6b8e0019977d70d8d..db0f4c2bb30a057c22dae1c615578181
          this.entity.stopSeenByPlayer(player);
          player.connection.send(new ClientboundRemoveEntitiesPacket(this.entity.getId()));
      }
-@@ -345,7 +356,51 @@ public class ServerEntity {
+@@ -347,7 +358,51 @@ public class ServerEntity {
          this.sendPairingData(player, packets::add);
          player.connection.send(new ClientboundBundlePacket(packets));
          this.entity.startSeenByPlayer(player);
@@ -168,7 +168,7 @@ index 31bdc4af8b4e3312015f02d6b8e0019977d70d8d..db0f4c2bb30a057c22dae1c615578181
      public void sendPairingData(final ServerPlayer player, final Consumer<Packet<ClientGamePacketListener>> broadcast) {
          this.entity.updateDataBeforeSync();
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 34f16d31791b68a0b623640eae57007ad5f9d9e5..0bacb9bfb0fc0a5cace65dae3b1ee726ea29e9bf 100644
+index e558e8760e71e33c52ef802cbd91b9953ccb8f2d..aba84cd2306701c055cd86b391584edfc738287f 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -3157,6 +3157,13 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet

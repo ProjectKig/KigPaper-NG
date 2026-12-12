@@ -60,6 +60,17 @@
                      boolean shouldSendPosition = positionChanged || this.tickCount % 60 == 0;
                      packet = this.createMovePacket(position, yRotn, xRotn, shouldSendPosition, shouldSendRotation);
                  }
+@@ -184,7 +_,9 @@
+                 }
+ 
+                 if (packet != null) {
+-                    this.synchronizer.sendToTrackingPlayers(packet);
++                    // KigPaper - packet event
++                    if (com.playkig.kigpaper.event.EntityMovementPacketEvent.getHandlerList().getRegisteredListeners().length == 0 || new com.playkig.kigpaper.event.EntityMovementPacketEvent(entity.getBukkitEntity(), packet).callEvent())
++                        this.synchronizer.sendToTrackingPlayers(packet);
+                     this.sendDirtyEntityData();
+                     if (packet.hasPosition()) {
+                         this.positionCodec.setBase(currentPosition);
 @@ -216,6 +_,25 @@
  
          this.tickCount++;

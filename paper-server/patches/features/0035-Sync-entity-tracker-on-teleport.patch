@@ -14,10 +14,10 @@ Send a position sync to existing trackers on teleport and move the
 position base to the destination immediately.
 
 diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
-index db0f4c2bb30a057c22dae1c6155781812bb27d4b..f3154bc448a990bbb18b2f58144d639a21678e1f 100644
+index 069921a0ef5c7563d0c0c4a693279fc58fdd990f..850837d256ee04e7882b78a385095755537e4936 100644
 --- a/net/minecraft/server/level/ServerEntity.java
 +++ b/net/minecraft/server/level/ServerEntity.java
-@@ -341,6 +341,20 @@ public class ServerEntity {
+@@ -343,6 +343,20 @@ public class ServerEntity {
          this.positionCodec.setBase(this.entity.position());
      }
  
