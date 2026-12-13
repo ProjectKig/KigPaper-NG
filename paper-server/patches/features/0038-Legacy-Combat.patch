@@ -66,7 +66,7 @@ index a6033a07a90b4a2e95f66f18a64408cb89ec9402..cc9d44952ba7397eb72a87475d7c60f7
              Vec3 knockback = targetMovement.subtract(deltaMovement);
              io.papermc.paper.event.entity.EntityKnockbackEvent event = CraftEventFactory.callEntityKnockbackEvent(this.getBukkitEntity(), attacker, attacker, eventCause, power, knockback);
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index 77cd6e5267dd6dbb355051f0368237c70868583e..faa43be916c99bdbffc110206bb57cbc79055671 100644
+index 77cd6e5267dd6dbb355051f0368237c70868583e..286827c28737c0d0224f3fbcb6ab9a46ca4305b7 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
 @@ -13,6 +13,9 @@ import java.util.Locale;
@@ -174,15 +174,31 @@ index 77cd6e5267dd6dbb355051f0368237c70868583e..faa43be916c99bdbffc110206bb57cbc
                  int count = (int)(actualDamage * 0.5);
                  ((ServerLevel)this.level())
                      .sendParticles(ParticleTypes.DAMAGE_INDICATOR, entity.getX(), entity.getY(0.5), entity.getZ(), count, 0.1, 0.0, 0.1, 0.2);
-@@ -1278,7 +1301,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -1271,19 +1294,20 @@ public abstract class Player extends Avatar implements ContainerUser {
+     @Override
+     public void causeExtraKnockback(
+         final Entity entity,
+-        final float knockbackAmount,
++        float knockbackAmount, // KigPaper
+         final Vec3 oldMovement,
+         final DamageSource damageSource,
+         final float damage,
          final boolean comesFromEffect
      ) {
          if (knockbackAmount > 0.0F) {
 -            if (entity instanceof LivingEntity livingTarget) {
++            knockbackAmount *= legacyCombatConfig().knockbackConfig().extraHorizontalMult(); // KigPaper - legacy combat
 +            if (entity instanceof LivingEntity livingTarget && !legacyCombatConfig().independentExtraKnockback()) { // KigPaper - legacy combat
                  livingTarget.knockback(
                      knockbackAmount, Mth.sin(this.getYRot() * Mth.DEG_TO_RAD), -Mth.cos(this.getYRot() * Mth.DEG_TO_RAD), damageSource, damage, comesFromEffect, this, io.papermc.paper.event.entity.EntityKnockbackEvent.Cause.ENTITY_ATTACK // Paper - knockback events
                  );
+-            } else {
+-                entity.push(-Mth.sin(this.getYRot() * Mth.DEG_TO_RAD) * knockbackAmount, 0.1, Mth.cos(this.getYRot() * Mth.DEG_TO_RAD) * knockbackAmount, this); // Paper - Add EntityKnockbackByEntityEvent and EntityPushedByEntityAttackEvent
++            } else { // KigPaper - legacy combat, vertical mult
++                entity.push(-Mth.sin(this.getYRot() * Mth.DEG_TO_RAD) * knockbackAmount, 0.1 * legacyCombatConfig().knockbackConfig().extraVerticalMult(), Mth.cos(this.getYRot() * Mth.DEG_TO_RAD) * knockbackAmount, this); // Paper - Add EntityKnockbackByEntityEvent and EntityPushedByEntityAttackEvent
+             }
+ 
+             this.setDeltaMovement(this.getDeltaMovement().multiply(0.6, 1.0, 0.6));
 diff --git a/net/minecraft/world/entity/projectile/FishingHook.java b/net/minecraft/world/entity/projectile/FishingHook.java
 index c579065df36567377d7898508dc9bc494dbe01d2..71d8c19b797b9300e4b90b84cca4ccaa4509d7b5 100644
 --- a/net/minecraft/world/entity/projectile/FishingHook.java
