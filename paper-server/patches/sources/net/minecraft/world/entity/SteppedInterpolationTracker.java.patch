@@ -1,0 +1,25 @@
+--- a/net/minecraft/world/entity/SteppedInterpolationTracker.java
++++ b/net/minecraft/world/entity/SteppedInterpolationTracker.java
+@@ -2,6 +_,9 @@
+ 
+ import java.util.ArrayList;
+ import java.util.List;
++
++import com.playkig.kigpaper.config.KigPaperConfig;
++import net.minecraft.world.entity.player.Player;
+ import net.minecraft.world.phys.Vec3;
+ 
+ public class SteppedInterpolationTracker extends InterpolationHandler.NoOpInterpolationHandler implements InterpolationTracker {
+@@ -47,6 +_,12 @@
+ 
+     @Override
+     public PositionPath getPositionPath(final Vec3 currentPosition) {
++        // KigPaper start
++        if (KigPaperConfig.get().legacyMoveInterpolation && entity instanceof Player) {
++            // in 26.4+ tick offset no longer matters if we only send one step. start immediately = true replicates linear behavior
++            return PositionPath.stepped(List.of(new PositionStep(currentPosition, 2)), true);
++        }
++        // KigPaper end
+         this.addStep(currentPosition);
+         return this.trackedSteps.isEmpty() ? PositionPath.of(currentPosition) : PositionPath.stepped(List.copyOf(this.trackedSteps), this.entity.needsSync);
+     }
