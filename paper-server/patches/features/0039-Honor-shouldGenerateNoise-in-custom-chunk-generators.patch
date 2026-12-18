@@ -1,0 +1,19 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: RoccoDev <hey@rocco.dev>
+Date: Fri, 18 Dec 2026 18:08:47 +0100
+Subject: [PATCH] Honor shouldGenerateNoise in custom chunk generators
+
+
+diff --git a/net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator.java b/net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator.java
+index 206e9b454b504988e1457995a8753e4cbf3e1f75..bed8ba6d080f005b824bce2b44d6bd5685ebe60a 100644
+--- a/net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator.java
++++ b/net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator.java
+@@ -249,7 +249,7 @@ public final class NoiseBasedChunkGenerator extends ChunkGenerator {
+         // Paper end - Bukkit chunk generator callbacks
+         NoiseSettings noiseSettings = this.settings.value().noiseSettings().clampToHeightAccessor(chunk.getHeightAccessorForGeneration());
+         // Paper start - Bukkit chunk generator callbacks
+-        if (customGenerator != null && (noiseSettings.height() <= 0 || SharedConstants.debugVoidTerrain(chunk.getPos()))) {
++        if (customGenerator != null && (noiseSettings.height() <= 0 || SharedConstants.debugVoidTerrain(chunk.getPos()) || !customGenerator.shouldGenerateNoise(chunk))) { // KigPaper
+             return CompletableFuture.supplyAsync(() -> {
+                 customGenerator.fillFromNoise(chunk);
+                 customGenerator.buildSurface(chunk);
