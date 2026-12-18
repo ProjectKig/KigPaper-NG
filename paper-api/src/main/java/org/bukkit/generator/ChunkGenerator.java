@@ -3,6 +3,8 @@ package org.bukkit.generator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.function.Supplier;
+
 import org.bukkit.Bukkit;
 import org.bukkit.HeightMap;
 import org.bukkit.Location;
@@ -206,6 +208,11 @@ public abstract class ChunkGenerator {
      */
     public int getBaseHeight(@NotNull WorldInfo worldInfo, @NotNull Random random, int x, int z, @NotNull HeightMap heightMap) {
         throw new UnsupportedOperationException("Not implemented");
+    }
+
+    // KigPaper - allows hooking into noise->biome conversion
+    public Supplier<Object> newBiomeFiller(Object chunk) {
+        return null;
     }
 
     /**

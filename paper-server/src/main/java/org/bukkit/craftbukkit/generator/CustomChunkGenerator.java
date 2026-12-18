@@ -2,11 +2,14 @@ package org.bukkit.craftbukkit.generator;
 
 import com.google.common.base.Preconditions;
 import com.mojang.serialization.MapCodec;
+
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderGetter;
@@ -23,6 +26,7 @@ import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.MobSpawnSettings;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -358,4 +362,15 @@ public class CustomChunkGenerator extends InternalChunkGenerator {
     protected MapCodec<? extends net.minecraft.world.level.chunk.ChunkGenerator> codec() {
         return MapCodec.unit(null);
     }
+
+    // KigPaper start
+    @Override
+    public CompletableFuture<ChunkAccess> createBiomes(NoiseBiomeResolver noiseBiomeResolver, RandomState randomState, ChunkAccess protoChunk) {
+        Supplier<Object> filler = generator.newBiomeFiller(protoChunk);
+        if (filler != null) {
+            return CompletableFuture.supplyAsync(() -> (ChunkAccess) filler.get(), Runnable::run);
+        }
+        return super.createBiomes(noiseBiomeResolver, randomState, protoChunk);
+    }
+    // KigPaper end
 }
