@@ -17,7 +17,7 @@
 +        // KigPaper start
 +        if (KigPaperConfig.get().legacyMoveInterpolation && entity instanceof Player) {
 +            // in 26.4+ tick offset no longer matters if we only send one step. start immediately = true replicates linear behavior
-+            return PositionPath.stepped(List.of(new PositionStep(currentPosition, 2)), true);
++            return PositionPath.stepped(List.of(new PositionStep(currentPosition, 3)), true);
 +        }
 +        // KigPaper end
          this.addStep(currentPosition);
